@@ -66,7 +66,7 @@ export const authOptions: NextAuthOptions = {
         where: { userId: user.id },
         select: { provider: true, providerAccountId: true }
       });
-      const allowed = accounts.some((a) =>
+      const allowed = accounts.some((a: { provider: string; providerAccountId: string }) =>
         isAllowedGithubAccount(a.provider, a.providerAccountId, process.env.ALLOWED_GITHUB_IDS)
       );
       if (!allowed) return { ...session, user: undefined };
