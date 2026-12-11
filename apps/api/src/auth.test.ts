@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isAllowedGithubAccount, parseAllowedGithubIds } from "@health-agent/shared";
 import { extractBearerToken, requireUserFromInternalRequest } from "./auth.js";
 
 function makeReply() {
@@ -62,6 +63,15 @@ async function run() {
     assert.equal(reply.statusCode, 400);
     assert.deepEqual(reply.payload, { error: "missing_user" });
   }
+
+  assert.equal(isAllowedGithubAccount("github", "21288505", undefined), true);
+  assert.equal(isAllowedGithubAccount("github", 21288505, ""), true);
+  assert.equal(isAllowedGithubAccount("github", "1", undefined), false);
+  assert.equal(isAllowedGithubAccount("google", "21288505", undefined), false);
+  assert.equal(isAllowedGithubAccount("github", null, undefined), false);
+  assert.deepEqual(parseAllowedGithubIds(" 1, 2 ,"), ["1", "2"]);
+  assert.equal(isAllowedGithubAccount("github", "21288505", "1,2"), false);
+  assert.equal(isAllowedGithubAccount("github", "2", "1,2"), true);
 
   // eslint-disable-next-line no-console
   console.log(JSON.stringify({ ok: true }));

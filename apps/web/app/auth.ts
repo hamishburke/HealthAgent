@@ -2,6 +2,7 @@ import type { NextAuthOptions } from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
 import GitHub from "next-auth/providers/github";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
+import { isAllowedGithubAccount } from "@health-agent/shared";
 import { prisma } from "./lib/prisma";
 import { generateIngestToken, hashToken } from "./lib/tokens";
 import { ensureUserHasIngestToken } from "./lib/user-provisioning";
@@ -50,8 +51,26 @@ export const authOptions: NextAuthOptions = {
   ],
   secret: resolvedSecret,
   callbacks: {
+    async signIn({ account }) {
+      // Refuse any GitHub account that isn't allow-listed, before a user row exists.
+      return isAllowedGithubAccount(
+        account?.provider,
+        account?.providerAccountId,
+        process.env.ALLOWED_GITHUB_IDS
+      );
+    },
     async session({ session, user }) {
-      if (session.user && user) {
+      if (!user) return session;
+      // Also drop sessions made before the allow-list existed.
+      const accounts = await prisma.account.findMany({
+        where: { userId: user.id },
+        select: { provider: true, providerAccountId: true }
+      });
+      const allowed = accounts.some((a) =>
+        isAllowedGithubAccount(a.provider, a.providerAccountId, process.env.ALLOWED_GITHUB_IDS)
+      );
+      if (!allowed) return { ...session, user: undefined };
+      if (session.user) {
         session.user.id = user.id;
       }
       return session;

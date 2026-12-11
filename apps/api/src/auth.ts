@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { User } from "@prisma/client";
-import { LEGACY_USER_ID } from "@health-agent/shared";
+import { LEGACY_USER_ID, isAllowedGithubAccount } from "@health-agent/shared";
 import { prisma } from "./prisma.js";
 import type { Env } from "./env.js";
 
@@ -71,7 +71,18 @@ export async function ensureLegacyUser(env: Env): Promise<User> {
 export async function findUserByIngestToken(token: string, env: Env): Promise<User | null> {
   await ensureLegacyUser(env);
   const hashed = hashToken(token);
-  return prisma.user.findFirst({ where: { ingestTokenHash: hashed } });
+  const user = await prisma.user.findFirst({ where: { ingestTokenHash: hashed } });
+  if (!user || user.id === LEGACY_USER_ID) return user;
+  // Ingest tokens of accounts that aren't allow-listed (made before sign-in was
+  // restricted) no longer work.
+  const accounts = await prisma.account.findMany({
+    where: { userId: user.id },
+    select: { provider: true, providerAccountId: true }
+  });
+  const allowed = accounts.some((a) =>
+    isAllowedGithubAccount(a.provider, a.providerAccountId, process.env.ALLOWED_GITHUB_IDS)
+  );
+  return allowed ? user : null;
 }
 
 export async function requireUserFromInternalRequest(params: {
