@@ -60,3 +60,10 @@ jobs:
 
       - name: Build web app
         run: pnpm --filter @health-agent/web build
+        env:
+          # Placeholders: the build only checks these are set. Vercel has the real ones.
+          NEXTAUTH_SECRET: ci-only-not-a-secret
+          GITHUB_CLIENT_ID: ci-only
+          GITHUB_CLIENT_SECRET: ci-only
+          INTERNAL_API_KEY: ci-only
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
